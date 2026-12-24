@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="th">      
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SerieDays - Action </title>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+    <!-- HLS.js สำหรับเล่นสตรีม -->
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@0.14.17/dist/hls.min.js"></script>
+    <style>
+        /* ===== RESET & BASE ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0d0d0d;
+            color: #fff;
+            min-height: 100vh;
+        }
+        a {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        /* ===== HEADER ===== */
+        .header {
+            background: linear-gradient(180deg, #1a1a2e 0%, #0d0d0d 100%);
+            padding: 20px 30px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+        }
+        .header .logo {
+            font-size: 24px;
+            font-weight: 700;
+            color: #FFFF00;
+            letter-spacing: 1px;
+        }
+        .header .logo i {
+            margin-right: 8px;
+        }
+        .search-box {
+            flex: 1;
+            min-width: 200px;
+            max-width: 500px;
+            display: flex;
+            background: #2a2a3a;
+            border-radius: 30px;
+            overflow: hidden;
+            border: 1px solid #3a3a4a;
+            transition: border 0.3s;
+        }
+        .search-box:focus-within {
+            border-color: #FFFF00;
+        }
+        .search-box input {
+            flex: 1;
+            padding: 12px 20px;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: #fff;
+            font-size: 15px;
+        }
+        .search-box input::placeholder {
+            color: #888;
+        }
+        .search-box button {
+            padding: 12px 20px;
+            background: transparent;
+            border: none;
+            color: #aaa;
+            cursor: pointer;
+            font-size: 16px;
+            transition: color 0.3s;
+        }
+        .search-box button:hover {
+            color: #FFFF00;
+        }
+        .header-actions {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        .header-actions .badge {
+            background: #e50914;
+            color: #fff;
+            font-size: 12px;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+
+        /* ===== MAIN CONTENT ===== */
+        .container {
+            max-width: 1440px;
+            margin: 0 auto;
+            padding: 30px 20px 60px;
+        }
+
+        /* ===== GRID ===== */
+        .series-grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 25px;
+            margin-top: 10px;
+        }
+        @media (max-width: 1200px) {
+            .series-grid {
+                grid-template-columns: repeat(5, 1fr);
+            }
+        }
+        @media (max-width: 992px) {
+            .series-grid {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+        @media (max-width: 768px) {
+            .series-grid {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 15px;
+            }
+        }
+        @media (max-width: 480px) {
+            .series-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 12px;
+            }
+        }
+
+        /* ===== POSTER CARD ===== */
+        .poster-card {
+            cursor: pointer;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            border-radius: 12px;
+            overflow: hidden;
+            background: #1a1a2e;
+            position: relative;
+            aspect-ratio: 2 / 3;
+        }
+        /* การ์ดตอน: ให้มีพื้นที่ข้อความอยู่ใต้โลโก้ */
+        .poster-card.episode-card {
+            aspect-ratio: auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: transparent;
+        }
+        /* ขนาดโลโก้จะถูกควบคุมแบบ Dynamic ด้วย --episode-logo-size */
+        .poster-card.episode-card > img,
+        .poster-card.episode-card > .fallback {
+            width: var(--episode-logo-size, 70%);
+            height: auto;
+            aspect-ratio: 2 / 3;
+            flex: 0 0 auto;
+            margin-inline: auto;
+        }
+        .poster-card.episode-card > .episode-meta {
+            width: var(--episode-logo-size, 70%);
+        }
+        .poster-card .episode-meta {
+            min-height: 42px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 7px 5px 8px;
+            background: #1a1a2e;
+            color: #f4f4f4;
+            font-size: 12px;
+            font-weight: 600;
+            line-height: 1.35;
+            text-align: center;
+            word-break: break-word;
+        }
+        .poster-card .episode-meta .language {
+            color: #f7aa06;
+            margin-left: 3px;
+        }
+        .poster-card:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 40px rgba(229, 9, 20, 0.3);
+            z-index: 10;
+        }
+        .poster-card img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .poster-card .fallback {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(145deg, #1e1e32, #12121f);
+            color: #aaa;
+            font-size: 14px;
+            text-align: center;
+            padding: 10px;
+        }
+        .poster-card .fallback i {
+            font-size: 48px;
+            color: #FFFF00;
+            margin-bottom: 12px;
+        }
+        .poster-card .fallback .title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #eee;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .poster-card .episode-badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(4px);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+        .poster-card .card-title-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 30px 12px 14px;
+            background: linear-gradient(transparent, rgba(0, 0, 0, 0.85));
+            font-size: 14px;
+            font-weight: 600;
+            text-align: center;
+            color: #fff;
+            letter-spacing: 0.3px;
+        }
+
+        /* ===== CONTROLS FOR EPISODE LOGO SIZE ===== */
+        .series-header-right {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 8px;
+        }
+        .logo-size-controls {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 6px;
+            flex-wrap: wrap;
+            color: #aaa;
+            font-size: 13px;
+        }
+        .logo-size-btn {
+            padding: 6px 10px;
+            border: 1px solid #444;
+            border-radius: 6px;
+            background: #2a2a3a;
+            color: #ccc;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.2s ease;
+        }
+        .logo-size-btn:hover {
+            border-color: #FFFF00;
+            color: #fff;
+        }
+        .logo-size-btn.active {
+            background: #e50914;
+            border-color: #e50914;
+            color: #fff;
+        }
+        @media (max-width: 600px) {
+            .series-header-right {
+                width: 100%;
+                align-items: flex-start;
+            }
+            .logo-size-controls {
+                justify-content: flex-start;
+            }
+        }
+
+        /* ===== PAGINATION ===== */
+        .pagination {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 40px;
+            flex-wrap: wrap;
+        }
+        .pagination button {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 8px;
+            background: #2a2a3a;
+            color: #aaa;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        .pagination button:hover {
+            background: #3a3a4a;
+            color: #fff;
+        }
+        .pagination button.active {
+            background: #e50914;
+            color: #fff;
+        }
+        .pagination button:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        /* ===== SECTION HEADER ===== */
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .section-header h2 {
+            font-size: 22px;
+            font-weight: 700;
+        }
+        .section-header h2 i {
+            color: #FFFF00;
+            margin-right: 10px;
+        }
+        .section-header .back-btn {
+            background: #2a2a3a;
+            border: none;
+            color: #fff;
+            padding: 10px 22px;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: background 0.3s;
+        }
+        .section-header .back-btn:hover {
+            background: #e50914;
+        }
+        .section-header .count {
+            color: #888;
+            font-size: 14px;
+        }
+
+        /* ===== VIDEO PLAYER MODAL ===== */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.92);
+            z-index: 999;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .modal-overlay.active {
+            display: flex;
+        }
+        .modal-content {
+            background: #1a1a2e;
+            border-radius: 16px;
+            max-width: 900px;
+            width: 100%;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.9);
+            position: relative;
+        }
+        .modal-content video {
+            width: 100%;
+            display: block;
+            background: #000;
+            aspect-ratio: 16 / 9;
+        }
+        .modal-content .modal-info {
+            padding: 20px 24px;
+        }
+        .modal-content .modal-info h3 {
+            font-size: 18px;
+            margin-bottom: 4px;
+        }
+        .modal-content .modal-info p {
+            color: #aaa;
+            font-size: 14px;
+        }
+        .modal-close {
+            position: absolute;
+            top: 12px;
+            right: 16px;
+            background: rgba(0, 0, 0, 0.6);
+            border: none;
+            color: #fff;
+            font-size: 28px;
+            cursor: pointer;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.3s;
+            z-index: 10;
+        }
+        .modal-close:hover {
+            background: #e50914;
+        }
+
+        /* ===== LOADING & ERROR ===== */
+        .loading,
+        .error-state {
+            text-align: center;
+            padding: 80px 20px;
+            color: #888;
+        }
+        .loading i,
+        .error-state i {
+            font-size: 48px;
+            color: #FFFF00;
+        }
+        .loading i {
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+        .error-state h3 {
+            color: #FFFF00;
+            margin-top: 16px;
+        }
+        .error-state p {
+            color: #aaa;
+            margin-top: 8px;
+            max-width: 500px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .error-state .retry-btn {
+            margin-top: 24px;
+            padding: 12px 36px;
+            background: #e50914;
+            border: none;
+            color: #fff;
+            border-radius: 30px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        .error-state .retry-btn:hover {
+            background: #ff0a1a;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 80px 20px;
+            color: #666;
+        }
+        .empty-state i {
+            font-size: 64px;
+            margin-bottom: 20px;
+            color: #333;
+        }
+        .empty-state h3 {
+            color: #aaa;
+            font-size: 20px;
+        }
+
+        /* ===== SCROLLBAR ===== */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0d0d0d;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #e50914;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== HEADER ===== -->
+    <header class="header">
+        <div class="logo">
+           <i class="fas fa-film"></i> ผู้เฒ่าพเนจร <span style="color:#fff;">Comedy</span>
+        </div>
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="ค้นหาชื่อซีรีส์หรือหนัง..." />
+            <button id="searchBtn"><i class="fas fa-search"></i></button>
+        </div>
+        <div class="header-actions">
+            <span class="badge" id="totalBadge">0 เรื่อง</span>
+        </div>
+    </header>
+
+    <!-- ===== MAIN ===== -->
+    <div class="container" id="app">
+        <!-- Content will be rendered here -->
+    </div>
+
+    <!-- ===== VIDEO MODAL ===== -->
+    <div class="modal-overlay" id="videoModal">
+        <div class="modal-content">
+            <button class="modal-close" id="modalClose">&times;</button>
+            <video id="videoPlayer" controls playsinline></video>
+            <div class="modal-info">
+                <h3 id="modalTitle">ชื่อตอน</h3>
+                <p id="modalSub">กำลังเล่น...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ================================================================
+        //  CONFIGURATION
+        // ================================================================
+        // ใช้ raw=1 แทน dl=1 เพื่อให้ Dropbox ส่งเนื้อหาไฟล์โดยตรง
+        const M3U_URL =
+     'https://dl.dropbox.com/scl/fi/9k8m7osa7rdegr1wdywl6/kubnung.m3u?rlkey=48iqm78njnd0uzzatd74c1yrw&raw=1';
+
+        const ITEMS_PER_PAGE = 48; // 8 rows × 6 columns
+
+        // ================================================================
+        //  STATE
+        // ================================================================
+        let allSeries = []; // [{ id, title, group, episodes: [{ name, url, logo }] }]
+        let filteredSeries = [];
+        let currentPage = 1;
+        let currentView = 'home'; // 'home' | 'category' | 'series'
+        let currentCategory = null;
+        let currentSeriesId = null;
+        let searchQuery = '';
+        let isApplyingHistory = false;
+        let historyReady = false;
+
+        // ================================================================
+        //  DOM REFS
+        // ================================================================
+        const app = document.getElementById('app');
+        const searchInput = document.getElementById('searchInput');
+        const searchBtn = document.getElementById('searchBtn');
+        const totalBadge = document.getElementById('totalBadge');
+        const modal = document.getElementById('videoModal');
+        const modalClose = document.getElementById('modalClose');
+        const videoPlayer = document.getElementById('videoPlayer');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalSub = document.getElementById('modalSub');
+
+        // ================================================================
+        //  HELPER: แยกเลขตอนจากชื่อและ metadata
+        // ================================================================
+        function parseEpisodeNumber(name, metadata = '') {
+            const text = String(name || '') + ' ' + String(metadata || '');
+            // รูปแบบที่พบได้บ่อย
+            const patterns = [
+                /(?:ตอนที่|ตอน|episode|ep)\s*[-._#]?\s*(\d+(?:\.\d+)?)/i,
+                /(?:EP|EPISODE)\s*[-._#]?\s*(\d+)/i,
+                /#\s*(\d+)/,
+                /[–-]\s*(\d+)/,
+                /\(\s*(\d+)\s*\)/,
+                /(\d+)\s*(?:ตอน|ep)/i,
+                /(\d+)(?=\s*[\)\]\-–]|$)/,
+            ];
+            for (const pattern of patterns) {
+                const match = text.match(pattern);
+                if (match) {
+                    const num = parseFloat(match[1]);
+                    if (!isNaN(num)) return num;
+                }
+            }
+            return null; // ไม่พบเลขตอน
+        }
+
+        // ================================================================
+        //  M3U PARSER (เขียนเองด้วย Regex) + เรียงลำดับตอนตามเลข
+        // ================================================================
+        function parseM3U(content) {
+            // รองรับ BOM, CRLF/CR และบรรทัดที่มีช่องว่างจากไฟล์ที่ถูกสร้างใหม่
+            const lines = String(content || '')
+                .replace(/^\uFEFF/, '')
+                .split(/\r\n|\n|\r/);
+            const items = [];
+            let currentExtInf = null;
+            let currentGroup = null;
+
+            const getAttribute = (line, name) => {
+                // รองรับ attribute แบบมี quote และไม่มี quote
+                const quoted = line.match(new RegExp(`${name}\\s*=\\s*["']([^"']*)["']`, 'i'));
+                if (quoted) return quoted[1].trim();
+                const unquoted = line.match(new RegExp(`${name}\\s*=\\s*([^\\s,]+)`, 'i'));
+                return unquoted ? unquoted[1].trim() : '';
+            };
+
+            const deriveSeriesName = (title, group) => {
+                if (group && group !== 'Uncategorized') return group.trim();
+                return String(title || 'Uncategorized')
+                    .replace(/\s*[-|:>]?\s*(?:ตอนที่|ตอน|episode|ep)\s*[-._#]?\s*\d+.*$/i, '')
+                    .replace(/\s*[-|:>]?\s*\(?\s*(?:ซับไทย|พากย์ไทย|บรรยายไทย|พากย์|ซับ)\s*\)?\s*$/i, '')
+                    .trim() || 'Uncategorized';
+            };
+
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (!line) continue;
+
+                if (line.startsWith('#EXTINF:')) {
+                    const tvgLogo = getAttribute(line, 'tvg-logo');
+                    const groupTitle = getAttribute(line, 'group-title');
+                    const tvgName = getAttribute(line, 'tvg-name');
+                    // ชื่อรายการคือข้อความหลัง comma แรก; ถ้าไม่มีให้ใช้ tvg-name
+                    const commaIndex = line.indexOf(',');
+                    const title = commaIndex >= 0 ? line.slice(commaIndex + 1).trim() : '';
+                    const displayTitle = title || tvgName || 'ไม่ระบุชื่อ';
+                    const group = deriveSeriesName(displayTitle, groupTitle);
+
+                    currentExtInf = {
+                        title: displayTitle,
+                        logo: tvgLogo,
+                        group: group,
+                        metadata: line,
+                    };
+                } else if (line.startsWith('#EXTGRP:')) {
+                    // บางไฟล์ใช้ #EXTGRP สำหรับกลุ่ม
+                    const grp = line.replace('#EXTGRP:', '').trim();
+                    currentGroup = grp;
+                } else if (!line.startsWith('#')) {
+                    // รองรับทั้ง URL ปกติ และรูปแบบ intent://...#Intent;...;end
+                    // ซึ่งพบได้บ่อยเมื่อ playlist ถูกส่งออกจากแอป IPTV
+                    let url = '';
+                    const normalUrlMatch = line.match(/https?:\/\/[^\s#;]+/i);
+                    if (normalUrlMatch) {
+                        url = normalUrlMatch[0];
+                    } else {
+                        const intentMatch = line.match(/^intent:\/\/([^#\s]+)/i);
+                        if (intentMatch) {
+                            const schemeMatch = line.match(/(?:^|;)scheme=(https?)(?:;|$)/i);
+                            const scheme = schemeMatch ? schemeMatch[1].toLowerCase() : 'https';
+                            url = `${scheme}://${intentMatch[1]}`;
+                        }
+                    }
+                    if (currentExtInf && url) {
+                        const group = currentExtInf.group || currentGroup || deriveSeriesName(currentExtInf.title, 'Uncategorized');
+                        const episodeNumber = parseEpisodeNumber(currentExtInf.title, currentExtInf.metadata);
+                        items.push({
+                            name: currentExtInf.title,
+                            url: url,
+                            source: line.startsWith('intent://') ? line : url,
+                            logo: currentExtInf.logo,
+                            group: group,
+                            metadata: currentExtInf.metadata,
+                            episodeNumber: episodeNumber,
+                            _index: i, // ใช้เป็น fallback สำหรับเรียงลำดับ
+                        });
+                        currentExtInf = null;
+                        currentGroup = null;
+                    }
+                } else {
+                    // บรรทัดอื่นๆ (เช่น #EXTM3U, #EXT-X-VERSION) ข้ามไป
+                }
+            }
+
+            // จัดกลุ่มตาม group
+            const groups = new Map();
+            for (const item of items) {
+                const key = item.group || 'Uncategorized';
+                if (!groups.has(key)) {
+                    groups.set(key, []);
+                }
+                groups.get(key).push(item);
+            }
+
+            // แปลงกลุ่มเป็นซีรีส์ โดยเรียงลำดับตอนในแต่ละกลุ่มตามเลขตอน
+            const seriesList = [];
+            for (const [groupName, episodes] of groups) {
+                // เรียงลำดับตอนภายในกลุ่มตาม episodeNumber (น้อยไปมาก) 
+                // ถ้า episodeNumber เป็น null ให้ถือว่าเป็น Infinity (ไปไว้ท้าย)
+                episodes.sort((a, b) => {
+                    const numA = a.episodeNumber ?? Infinity;
+                    const numB = b.episodeNumber ?? Infinity;
+                    if (numA !== numB) return numA - numB;
+                    // ถ้าเลขเท่ากัน (หรือทั้งคู่ไม่มี) ให้ใช้ _index (ลำดับที่ปรากฏในไฟล์)
+                    return (a._index || 0) - (b._index || 0);
+                });
+
+                // ตั้งชื่อซีรีส์: ถ้ากลุ่มมี " - " ให้ใช้ส่วนหลังเป็นชื่อเรื่อง
+                let seriesTitle = groupName;
+                if (groupName.includes(' - ')) {
+                    const parts = groupName.split(' - ');
+                    seriesTitle = parts[parts.length - 1].trim();
+                } else {
+                    seriesTitle = groupName;
+                }
+
+                // ใช้โลโก้แรกของกลุ่มเป็นรูปโปสเตอร์
+                const firstLogo = episodes.length > 0 ? episodes[0].logo : '';
+
+                const category = groupName.includes(' - ')
+                    ? groupName.split(' - ')[0].trim()
+                    : 'ทั้งหมด';
+                seriesList.push({
+                    id: 'series_' + seriesList.length,
+                    title: seriesTitle,
+                    group: groupName,
+                    category: category || 'ทั้งหมด',
+                    logo: firstLogo,
+                    episodes: episodes,
+                    _index: seriesList.length, // เก็บลำดับที่ปรากฏใน M3U
+                });
+            }
+
+            return seriesList;
+        }
+
+        // ================================================================
+        //  FETCH M3U
+        // ================================================================
+        async function fetchM3U(url) {
+            // Dropbox/CDN อาจคืนค่าไฟล์เก่าจากแคชหลังมีการอัปเดตไฟล์
+            const requestUrl = new URL(url, window.location.href);
+            // Dropbox บางลิงก์ใช้ dl=1 ซึ่งอาจส่งหน้า download/redirect กลับมา
+            if (/dropbox\.com$/i.test(requestUrl.hostname) || /\.dropbox\.com$/i.test(requestUrl.hostname)) {
+                requestUrl.searchParams.delete('dl');
+                requestUrl.searchParams.set('raw', '1');
+            }
+            requestUrl.searchParams.set('_cb', Date.now().toString());
+
+            const response = await fetch(requestUrl.toString(), {
+                method: 'GET',
+                mode: 'cors',
+                credentials: 'omit',
+                cache: 'no-store',
+                headers: {
+                    'Accept': 'text/plain,application/vnd.apple.mpegurl,*/*',
+                }
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            const text = await response.text();
+            const normalizedText = text.replace(/^\uFEFF/, '').trim();
+            if (!normalizedText) {
+                throw new Error('ไฟล์ M3U ว่างเปล่า');
+            }
+            // ป้องกันกรณี URL ใหม่ตอบกลับเป็นหน้า HTML/หน้าดาวน์โหลดแทนไฟล์ M3U
+            if (!normalizedText.includes('#EXTINF:') && !normalizedText.includes('#EXTM3U')) {
+                throw new Error('ลิงก์นี้ไม่ได้ส่งข้อมูล M3U กลับมา อาจเป็นลิงก์หน้าดาวน์โหลดหรือถูกบล็อก CORS');
+            }
+            return normalizedText;
+        }
+
+        // ================================================================
+        //  RENDER FUNCTIONS
+        // ================================================================
+
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;',
+            }[char]));
+        }
+
+        /**
+         * แยกเลขตอนและประเภทภาษาออกจากชื่อใน EXTINF เช่น
+         * "เรื่อง... - ตอนที่ 12 (ซับไทย)" หรือ "EP 12 พากย์ไทย"
+         */
+        function getEpisodeMeta(name, fallbackNumber) {
+            const text = String(name || '').trim();
+            const numberMatch = text.match(/(?:ตอนที่|ตอน|episode|ep)\s*[-._#]?\s*(\d+(?:\.\d+)?)/i);
+            const number = numberMatch ? numberMatch[1] : String(fallbackNumber || '').trim();
+            let language = '';
+
+            if (/(?:พากย์ไทย|พากย์ไทยเสียงไทย|เสียงไทย|พากย์)/i.test(text)) {
+                language = 'พากย์ไทย';
+            } else if (/(?:ซับไทย|บรรยายไทย|ซับไทยเสียงไทย|ซับ)/i.test(text)) {
+                language = 'ซับไทย';
+            }
+
+            return {
+                number: number || '-',
+                language: language || 'ไม่ระบุภาษา',
+            };
+        }
+
+        /** สร้าง HTML สำหรับโปสเตอร์หนึ่งอัน */
+        function renderPoster(item, isEpisode = false, seriesTitle = '') {
+            const title = isEpisode ? item.name : item.title;
+            const logo = isEpisode ? item.logo : item.logo;
+            const safeTitle = escapeHtml(title);
+            const safeLogo = escapeHtml(logo);
+            const safeId = escapeHtml(item.id);
+            const fallbackIcon = isEpisode ? 'fa-play-circle' : 'fa-video';
+            const episodeMeta = isEpisode ? getEpisodeMeta(
+                `${title} ${item.metadata || ''} ${item.group || ''}`,
+                item.episodeNumber
+            ) : null;
+            const episodeMetaHtml = episodeMeta ?
+                `<div class="episode-meta">ตอนที่ ${escapeHtml(episodeMeta.number)} <span class="language">(${escapeHtml(episodeMeta.language)})</span></div>` :
+                '';
+
+            let badgeHtml = '';
+            if (!isEpisode && item.episodes) {
+                badgeHtml = `<span class="episode-badge"><i class="fas fa-list"></i> ${item.episodes.length} ตอน</span>`;
+            }
+
+            const imgHtml = logo ?
+                `<img src="${safeLogo}" alt="${safeTitle}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />` :
+                '';
+            const fallbackHtml = `
+                <div class="fallback" style="${logo ? 'display:none;' : ''}">
+                    <i class="fas ${fallbackIcon}"></i>
+                    <span class="title">${safeTitle}</span>
+                </div>
+            `;
+
+            const overlayHtml = isEpisode ?
+                '' :
+                `<div class="card-title-overlay">${safeTitle}</div>`;
+
+            return `
+                <div class="poster-card ${isEpisode ? 'episode-card' : ''}" data-id="${safeId}" data-type="${isEpisode ? 'episode' : 'series'}" data-url="${isEpisode ? escapeHtml(item.source || item.url) : ''}" data-title="${safeTitle}">
+                    ${imgHtml}
+                    ${fallbackHtml}
+                    ${badgeHtml}
+                    ${overlayHtml}
+                    ${episodeMetaHtml}
+                </div>
+            `;
+        }
+
+        /** แสดงหน้า Home (รายการซีรีส์ทั้งหมด) */
+        function renderCategories() {
+            const categories = [...new Set(allSeries.map(s => s.category || 'ทั้งหมด'))].sort((a, b) => a.localeCompare(b));
+            const cards = categories.map(category => `
+                <div class="poster-card" data-type="category" data-category="${escapeHtml(category)}">
+                    <div class="fallback">
+                        <i class="fas fa-folder-open"></i>
+                        <span class="title">${escapeHtml(category)}</span>
+                    </div>
+                    <div class="card-title-overlay">${escapeHtml(category)}</div>
+                </div>
+            `).join('');
+            app.innerHTML = `
+                <div class="section-header">
+                    <h2><i class="fas fa-layer-group"></i> ประเภทซีรี่ย์</h2>
+                    <span class="count">พบ ${categories.length} ประเภท</span>
+                </div>
+                <div class="series-grid">${cards}</div>
+            `;
+            document.querySelectorAll('.poster-card[data-type="category"]').forEach(el => {
+                el.addEventListener('click', () => openCategory(el.dataset.category));
+            });
+            totalBadge.textContent = `${categories.length} ประเภท`;
+            currentView = 'home';
+        }
+
+        function renderHome(items, page = 1, category = currentCategory) {
+            const totalPages = Math.ceil(items.length / ITEMS_PER_PAGE);
+            const start = (page - 1) * ITEMS_PER_PAGE;
+            const pageItems = items.slice(start, start + ITEMS_PER_PAGE);
+
+            let gridHtml = '';
+            if (pageItems.length === 0) {
+                gridHtml = `
+                    <div class="empty-state">
+                        <i class="fas fa-search"></i>
+                        <h3>ไม่พบรายการที่ค้นหา</h3>
+                        <p style="color:#666;margin-top:8px;">ลองเปลี่ยนคำค้นหาดูครับ</p>
+                    </div>
+                `;
+            } else {
+                gridHtml = `<div class="series-grid">`;
+                for (const series of pageItems) {
+                    gridHtml += renderPoster(series, false);
+                }
+                gridHtml += `</div>`;
+            }
+
+            // Pagination
+            let paginationHtml = '';
+            if (totalPages > 1) {
+                paginationHtml = `<div class="pagination">`;
+                paginationHtml +=
+                    `<button onclick="goToPage(${page - 1})" ${page <= 1 ? 'disabled' : ''}><i class="fas fa-chevron-left"></i></button>`;
+                for (let i = 1; i <= totalPages; i++) {
+                    paginationHtml +=
+                        `<button onclick="goToPage(${i})" class="${i === page ? 'active' : ''}">${i}</button>`;
+                }
+                paginationHtml +=
+                    `<button onclick="goToPage(${page + 1})" ${page >= totalPages ? 'disabled' : ''}><i class="fas fa-chevron-right"></i></button>`;
+                paginationHtml += `</div>`;
+            }
+
+            app.innerHTML = `
+                <div class="section-header">
+                    <div>
+                        <button class="back-btn" onclick="goHome()"><i class="fas fa-arrow-left"></i> กลับประเภท</button>
+                        <h2 style="margin-top:10px;"><i class="fas fa-tv"></i> ${escapeHtml(category || 'ซีรีส์ทั้งหมด')}</h2>
+                    </div>
+                    <span class="count">พบ ${items.length} เรื่อง</span>
+                </div>
+                ${gridHtml}
+                ${paginationHtml}
+            `;
+
+            // Bind click events – ใช้ filteredSeries เพื่อให้ค้นหาจากข้อมูลที่กำลังแสดง (ครอบคลุมทั้งการค้นหาและไม่ค้นหา)
+            document.querySelectorAll('.poster-card[data-type="series"]').forEach(el => {
+                el.addEventListener('click', () => {
+                    const id = el.dataset.id;
+                    const series = filteredSeries.find(s => s.id === id);
+                    if (series) openSeries(series);
+                });
+            });
+
+            totalBadge.textContent = `${items.length} เรื่อง`;
+            currentView = 'category';
+            currentCategory = category || currentCategory;
+        }
+
+        /** เปลี่ยนขนาดโลโก้รายการตอนแบบ Dynamic */
+        function setEpisodeLogoSize(size) {
+            const allowedSizes = ['50%', '70%', '100%'];
+            if (!allowedSizes.includes(size)) return;
+
+            localStorage.setItem('episodeLogoSize', size);
+
+            document.querySelectorAll('.poster-card.episode-card').forEach(card => {
+                card.style.setProperty('--episode-logo-size', size);
+            });
+
+            document.querySelectorAll('.logo-size-btn').forEach(button => {
+                button.classList.toggle('active', button.dataset.size === size);
+            });
+        }
+
+        /** แสดงหน้า Series (รายชื่อตอน) */
+        function renderSeries(series, page = 1) {
+            const episodes = series.episodes || [];
+            const currentLogoSize = localStorage.getItem('episodeLogoSize') || '70%';
+            const logoSizeControls = `
+                <div class="logo-size-controls" aria-label="เลือกขนาดโลโก้">
+                    <span>ขนาดโลโก้:</span>
+                    <button type="button" class="logo-size-btn ${currentLogoSize === '50%' ? 'active' : ''}" data-size="50%" onclick="setEpisodeLogoSize('50%')">50%</button>
+                    <button type="button" class="logo-size-btn ${currentLogoSize === '70%' ? 'active' : ''}" data-size="70%" onclick="setEpisodeLogoSize('70%')">70%</button>
+                    <button type="button" class="logo-size-btn ${currentLogoSize === '100%' ? 'active' : ''}" data-size="100%" onclick="setEpisodeLogoSize('100%')">100%</button>
+                </div>
+            `;
+            const totalPages = Math.ceil(episodes.length / ITEMS_PER_PAGE);
+            const start = (page - 1) * ITEMS_PER_PAGE;
+            const pageItems = episodes.slice(start, start + ITEMS_PER_PAGE);
+
+            let gridHtml = '';
+            if (pageItems.length === 0) {
+                gridHtml = `
+                    <div class="empty-state">
+                        <i class="fas fa-exclamation-circle"></i>
+                        <h3>ไม่มีตอนในซีรีส์นี้</h3>
+                    </div>
+                `;
+            } else {
+                gridHtml = `<div class="series-grid">`;
+                for (const ep of pageItems) {
+                    const episodeIndex = episodes.indexOf(ep);
+                    const epId = series.id + '_ep_' + episodeIndex;
+                    const epObj = { ...ep, id: epId, episodeNumber: ep.episodeNumber };
+                    gridHtml += renderPoster(epObj, true, series.title);
+                }
+                gridHtml += `</div>`;
+            }
+
+            // Pagination
+            let paginationHtml = '';
+            if (totalPages > 1) {
+                paginationHtml = `<div class="pagination">`;
+                paginationHtml +=
+                    `<button onclick="goToSeriesPage(${page - 1})" ${page <= 1 ? 'disabled' : ''}><i class="fas fa-chevron-left"></i></button>`;
+                for (let i = 1; i <= totalPages; i++) {
+                    paginationHtml +=
+                        `<button onclick="goToSeriesPage(${i})" class="${i === page ? 'active' : ''}">${i}</button>`;
+                }
+                paginationHtml +=
+                    `<button onclick="goToSeriesPage(${page + 1})" ${page >= totalPages ? 'disabled' : ''}><i class="fas fa-chevron-right"></i></button>`;
+                paginationHtml += `</div>`;
+            }
+
+            app.innerHTML = `
+                <div class="section-header">
+                    <div>
+                        <button class="back-btn" onclick="goHome()"><i class="fas fa-arrow-left"></i> กลับ</button>
+                        <h2 style="margin-top:10px;"><i class="fas fa-play-circle"></i> ${series.title}</h2>
+                    </div>
+                    <div class="series-header-right">
+                        ${logoSizeControls}
+                        <span class="count">${episodes.length} ตอน</span>
+                    </div>
+                </div>
+                ${gridHtml}
+                ${paginationHtml}
+            `;
+
+            // Bind click events for episodes
+            document.querySelectorAll('.poster-card[data-type="episode"]').forEach(el => {
+                el.addEventListener('click', () => {
+                    const url = el.dataset.url;
+                    const title = el.dataset.title;
+                    if (url) playVideo(url, title, series.title);
+                });
+            });
+
+            currentView = 'series';
+            setEpisodeLogoSize(currentLogoSize);
+            currentSeriesId = series.id;
+        }
+
+        // ================================================================
+        //  NAVIGATION / BACK STACK
+        // ================================================================
+
+        function getHomeState() {
+            return {
+                view: 'home',
+                page: currentPage,
+                query: searchQuery,
+            };
+        }
+
+        function getCategoryState(category) {
+            return {
+                view: 'category',
+                category: category,
+            };
+        }
+
+        function getSeriesState(series, page = 1) {
+            return {
+                view: 'series',
+                category: series.category || currentCategory || 'ทั้งหมด',
+                seriesId: series.id,
+                page: page,
+            };
+        }
+
+        function getVideoState(seriesTitle, title) {
+            return {
+                view: 'video',
+                seriesId: currentSeriesId,
+                seriesTitle: seriesTitle || 'ซีรีส์',
+                title: title || '',
+            };
+        }
+
+        function replaceHomeHistory() {
+            history.replaceState(getHomeState(), '', window.location.href);
+            historyReady = true;
+        }
+
+        function navigateHome() {
+            if (historyReady && history.state && history.state.view !== 'home') {
+                history.back();
+                return;
+            }
+            currentCategory = null;
+            currentPage = 1;
+            searchQuery = searchInput.value.trim();
+            applyFiltersAndRender();
+        }
+
+        // ปุ่มกลับในหน้าเว็บทำงานเหมือน Back ของรีโมท
+        function goHome() {
+            navigateHome();
+        }
+
+        function openCategory(category) {
+            currentCategory = category;
+            if (!isApplyingHistory && historyReady) {
+                history.pushState(getCategoryState(category), '', window.location.href);
+            }
+            const categorySeries = allSeries.filter(s => (s.category || 'ทั้งหมด') === category);
+            renderHome(categorySeries, 1, category);
+        }
+
+        function openSeries(series) {
+            currentCategory = series.category || currentCategory || 'ทั้งหมด';
+            currentSeriesId = series.id;
+            currentPage = 1;
+            if (!isApplyingHistory && historyReady) {
+                history.pushState(getSeriesState(series, 1), '', window.location.href);
+            }
+            renderSeries(series, 1);
+        }
+
+        function goToPage(page) {
+            const totalPages = Math.ceil(filteredSeries.length / ITEMS_PER_PAGE);
+            if (page < 1 || page > totalPages) return;
+            currentPage = page;
+            renderHome(filteredSeries, page);
+        }
+
+        function goToSeriesPage(page) {
+            const series = allSeries.find(s => s.id === currentSeriesId);
+            if (!series) return;
+            const totalPages = Math.ceil(series.episodes.length / ITEMS_PER_PAGE);
+            if (page < 1 || page > totalPages) return;
+            currentPage = page;
+            if (!isApplyingHistory && historyReady) {
+                history.pushState(getSeriesState(series, page), '', window.location.href);
+            }
+            renderSeries(series, page);
+        }
+
+        function stopVideoPlayback() {
+            videoPlayer.pause();
+            if (activeHls) {
+                activeHls.destroy();
+                activeHls = null;
+            }
+            videoPlayer.removeAttribute('src');
+            videoPlayer.load();
+            modal.classList.remove('active');
+        }
+
+        function renderHistoryState(state) {
+            const nextState = state || getHomeState();
+            isApplyingHistory = true;
+            stopVideoPlayback();
+
+            if (nextState.view === 'video') {
+                const series = allSeries.find(s => s.id === nextState.seriesId);
+                if (series) {
+                    currentSeriesId = series.id;
+                    renderSeries(series, currentPage);
+                    modalTitle.textContent = nextState.title || 'ชื่อตอน';
+                    modalSub.textContent = nextState.seriesTitle || series.title;
+                    modal.classList.add('active');
+                }
+            } else if (nextState.view === 'series') {
+                const series = allSeries.find(s => s.id === nextState.seriesId);
+                if (series) {
+                    currentSeriesId = series.id;
+                    currentPage = nextState.page || 1;
+                    renderSeries(series, currentPage);
+                } else {
+                    renderHome(filteredSeries, 1);
+                }
+            } else if (nextState.view === 'category') {
+                currentCategory = nextState.category || 'ทั้งหมด';
+                const categorySeries = allSeries.filter(s => (s.category || 'ทั้งหมด') === currentCategory);
+                renderHome(categorySeries, 1, currentCategory);
+            } else {
+                currentCategory = null;
+                searchQuery = nextState.query || '';
+                searchInput.value = searchQuery;
+                currentPage = nextState.page || 1;
+                applyFiltersAndRender();
+            }
+            isApplyingHistory = false;
+        }
+
+        window.addEventListener('popstate', (event) => {
+            renderHistoryState(event.state);
+        });
+
+        // ในสภาพแวดล้อมที่ใช้รีโมท/เมาส์ขวาเป็นคำสั่งย้อนกลับ
+        document.addEventListener('contextmenu', (event) => {
+            event.preventDefault();
+            if (historyReady && history.state && history.state.view !== 'home') {
+                history.back();
+            }
+        });
+
+        // ================================================================
+        //  SEARCH & FILTER (แก้ไขแล้ว)
+        // ================================================================
+
+        function applyFiltersAndRender() {
+            const query = searchQuery.toLowerCase().trim();
+            // ใช้ allSeries ทั้งหมดเป็นฐานเสมอ
+            let source = [...allSeries];
+
+            if (query) {
+                // ถ้ามีข้อความค้นหา: ค้นหาทุกหมวดหมู่
+                source = source.filter(s =>
+                    s.title.toLowerCase().includes(query) ||
+                    s.group.toLowerCase().includes(query) ||
+                    (s.category || '').toLowerCase().includes(query)
+                );
+            } else if (currentCategory) {
+                // ถ้าไม่มีข้อความค้นหาและมีหมวดหมู่ที่เลือก: กรองตามหมวด
+                source = source.filter(s => (s.category || 'ทั้งหมด') === currentCategory);
+            }
+
+            filteredSeries = source;
+            currentPage = 1;
+            renderHome(
+                filteredSeries,
+                1,
+                currentCategory || (query ? 'ผลการค้นหา' : 'ซีรี่ย์ทั้งหมด')
+            );
+        }
+
+        // ================================================================
+        //  VIDEO PLAYER (HLS.js)
+        // ================================================================
+
+        let activeHls = null;
+
+        function playVideo(url, title, seriesTitle) {
+            modalTitle.textContent = title;
+            modalSub.textContent = seriesTitle || 'ซีรีส์';
+
+            if (!isApplyingHistory && historyReady) {
+                history.pushState(getVideoState(seriesTitle, title), '', window.location.href);
+            }
+
+            // สำคัญ: intent:// ไม่ใช่ URL HLS ธรรมดา แต่เป็น deep link ที่มี
+            // metadata เช่น S.referer และ userAgent สำหรับแอปปลายทาง
+            // การส่งต่อทั้งบรรทัดด้วย location.href เป็นวิธีเดียวกับไฟล์อ้างอิง
+            // และทำให้ระบบ Android/แอป IPTV จัดการ metadata เหล่านี้ได้เอง
+            if (/^intent:\/\//i.test(url)) {
+                window.location.href = url;
+                return;
+            }
+            if (activeHls) {
+                activeHls.destroy();
+                activeHls = null;
+            }
+            videoPlayer.removeAttribute('src');
+            videoPlayer.load();
+
+            // รองรับ HLS stream
+            if (url.includes('.m3u8') || url.includes('m3u8')) {
+                if (Hls.isSupported()) {
+                    activeHls = new Hls({
+                        enableWorker: true,
+                        lowLatencyMode: true,
+                    });
+                    activeHls.loadSource(url);
+                    activeHls.attachMedia(videoPlayer);
+                    activeHls.on(Hls.Events.MANIFEST_PARSED, () => {
+                        videoPlayer.play().catch(() => {});
+                    });
+                    activeHls.on(Hls.Events.ERROR, (_event, data) => {
+                        if (data.fatal) {
+                            console.error('HLS error:', data);
+                            modalSub.textContent = 'ไม่สามารถเล่นสตรีมนี้ได้';
+                        }
+                    });
+                } else if (videoPlayer.canPlayType('application/vnd.apple.mpegurl')) {
+                    videoPlayer.src = url;
+                    videoPlayer.play().catch(() => {});
+                } else {
+                    alert('เบราว์เซอร์ของคุณไม่รองรับการเล่นสตรีม HLS');
+                    return;
+                }
+            } else {
+                // ถ้าเป็นไฟล์ตรงหรือ URL อื่น
+                videoPlayer.src = url;
+                videoPlayer.play().catch(() => {});
+            }
+
+            modal.classList.add('active');
+        }
+
+        function closeModal() {
+            if (historyReady && history.state && history.state.view === 'video' && !isApplyingHistory) {
+                history.back();
+                return;
+            }
+            stopVideoPlayback();
+        }
+
+        // ================================================================
+        //  INIT
+        // ================================================================
+
+        async function loadData() {
+            // แสดง Loading
+            app.innerHTML = `
+                <div class="loading">
+                    <i class="fas fa-spinner"></i>
+                    <p style="margin-top:16px;">กำลังโหลดรายการซีรีส์...</p>
+                    <p style="color:#666;font-size:13px;margin-top:8px;">จากไฟล์ M3U ของ Dropbox</p>
+                </div>
+            `;
+
+            try {
+                const content = await fetchM3U(M3U_URL);
+                const parsed = parseM3U(content);
+
+                if (parsed.length === 0) {
+                    throw new Error('ไม่พบรายการซีรีส์ในไฟล์ M3U (อาจมีรูปแบบไม่ถูกต้อง)');
+                }
+
+                allSeries = parsed;
+                // ไม่เรียงตามชื่อ – คงลำดับตามที่ปรากฏใน M3U playlist
+
+                filteredSeries = [...allSeries];
+                currentCategory = null;
+                currentPage = 1;
+                renderHome(filteredSeries, 1, 'ซีรี่ย์ทั้งหมด');
+                replaceHomeHistory();
+            } catch (err) {
+                console.error('Load error:', err);
+                app.innerHTML = `
+                    <div class="error-state">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        <h3>ไม่สามารถโหลดข้อมูลได้</h3>
+                        <p>${err.message || 'กรุณาตรวจสอบลิงก์ M3U หรือการเชื่อมต่ออินเทอร์เน็ต'}</p>
+                        <button class="retry-btn" onclick="loadData()"><i class="fas fa-redo"></i> ลองใหม่</button>
+                    </div>
+                `;
+            }
+        }
+
+        // ================================================================
+        //  EVENT BINDINGS
+        // ================================================================
+
+        searchBtn.addEventListener('click', () => {
+            searchQuery = searchInput.value.trim();
+            applyFiltersAndRender();
+        });
+
+        searchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                searchQuery = searchInput.value.trim();
+                applyFiltersAndRender();
+            }
+        });
+
+        modalClose.addEventListener('click', closeModal);
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeModal();
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeModal();
+        });
+
+        // ================================================================
+        //  MAKE GLOBAL
+        // ================================================================
+        window.goToPage = goToPage;
+        window.goToSeriesPage = goToSeriesPage;
+        window.goHome = goHome;
+        window.openSeries = openSeries;
+        window.playVideo = playVideo;
+        window.loadData = loadData;
+
+        // ================================================================
+        //  START
+        // ================================================================
+        loadData();
+    </script>
+
+</body>
+</html>
